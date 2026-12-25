@@ -11,7 +11,7 @@ Los botones siguen la posición de un mando Xbox, no la letra impresa.
 ## Usar
 Requiere Android 11 o superior y un kernel con el driver `hid-nintendo`. Sin ese driver, la app solo muestra los eventos.
 
-1. Instala con `.\gradlew installDebug`.
+1. Descarga el APK desde [Releases](../../releases) e instálalo. Para compilarlo tú: `.\gradlew installDebug`.
 2. Abre la app y sigue «Instrucciones» para vincular el teléfono (una sola vez).
 3. Elige un modo, pulsa «Iniciar» y abre el juego.
 
