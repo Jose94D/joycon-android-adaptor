@@ -56,12 +56,21 @@ fun findJoycons(): List<JoyconDevice> {
     return parseJoycons(process.inputStream.bufferedReader().use { it.readText() })
 }
 
-/** Los Joy-Con que necesita el modo, o null si falta alguno. */
-fun selectJoycons(found: List<JoyconDevice>, mode: Mode): List<JoyconDevice>? = when (mode) {
+/** Los Joy-Con de [found] que hay que añadir a los que ya se usan ([current]). */
+fun joyconsToAdd(found: List<JoyconDevice>, current: List<Side>, mode: Mode): List<JoyconDevice> = when (mode) {
     // shortcut: usa el primero de cada lado, añadir selector si se conectan varios pares.
-    Mode.LATERAL -> found.take(1)
-    Mode.PAIRED -> found.distinctBy { it.side }
-}.takeIf { it.size == if (mode == Mode.PAIRED) 2 else 1 }
+    Mode.LATERAL -> if (current.isEmpty()) found.take(1) else emptyList()
+    Mode.PAIRED -> found.distinctBy { it.side }.filter { it.side !in current }
+}
+
+/** Qué pedirle al usuario, o null si no falta ninguno. */
+fun missingJoycons(current: List<Side>, mode: Mode): String? = when {
+    mode == Mode.LATERAL -> if (current.isEmpty()) "Pulsa un botón de tu Joy-Con para conectarlo." else null
+    current.isEmpty() -> "Pulsa un botón de cada Joy-Con para conectarlos."
+    Side.LEFT !in current -> "Falta el Joy-Con izquierdo. Pulsa uno de sus botones para conectarlo."
+    Side.RIGHT !in current -> "Falta el Joy-Con derecho. Pulsa uno de sus botones para conectarlo."
+    else -> null
+}
 
 class EventStream(path: String, is64Bit: Boolean) : Closeable {
     // struct input_event: timeval (16 bytes en 64 bits, 8 en 32) + type u16 + code u16 + value s32

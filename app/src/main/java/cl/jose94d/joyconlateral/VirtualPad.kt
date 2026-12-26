@@ -48,28 +48,46 @@ fun PadState.toReport(): ByteArray {
         .array()
 }
 
-/** Mando que el sistema ve como un Xbox 360. Desaparece al cerrarlo o al morir el proceso. */
-class VirtualPad : Closeable {
+/** Los botones de cada tecla en [KEYBOARD]: primero los modificadores y luego desde la A, en orden HID. */
+fun Set<Int>.toKeyboardReport(): ByteArray = ByteArray(11).also { report ->
+    forEach { key ->
+        val bit = if (key >= 0xe0) key - 0xe0 else key - 0x04 + 8
+        report[bit / 8] = (report[bit / 8].toInt() or (1 shl bit % 8)).toByte()
+    }
+}
+
+private val KEYBOARD = bytes(
+    "05 01 09 06 A1 01 05 07 15 00 25 01 75 01 " + // Teclado, un bit por tecla
+        "19 E0 29 E7 95 08 81 02 " + // modificadores
+        "19 04 29 13 95 10 81 02 " + // A-P
+        "95 01 81 03 " + // hueco de la Q, ver KEY_LABELS
+        "19 15 29 52 95 3E 81 02 " + // R-Z, números, F1-F12 y flechas
+        "95 01 81 03 C0", // relleno
+)
+
+fun virtualPad() = UhidDevice("Joy-Con lateral", 0x045e, 0x028e, DESCRIPTOR) // Un Xbox 360
+
+fun virtualKeyboard() = UhidDevice("Joy-Con lateral (teclas)", 1, 1, KEYBOARD)
+
+/** Dispositivo de entrada virtual. Desaparece al cerrarlo o al morir el proceso. */
+class UhidDevice(name: String, vendor: Int, product: Int, descriptor: ByteArray) : Closeable {
     private val uhid = FileOutputStream("/dev/uhid")
 
     init {
         // struct uhid_create2_req, tras el tipo de evento (u32)
-        val event = ByteBuffer.allocate(4 + 128 + 64 + 64 + 2 + 2 + 4 * 4 + DESCRIPTOR.size).order(ByteOrder.LITTLE_ENDIAN)
-        event.putInt(UHID_CREATE2).put("Joy-Con lateral".toByteArray())
+        val event = ByteBuffer.allocate(4 + 128 + 64 + 64 + 2 + 2 + 4 * 4 + descriptor.size).order(ByteOrder.LITTLE_ENDIAN)
+        event.putInt(UHID_CREATE2).put(name.toByteArray())
         event.position(4 + 128 + 64 + 64)
-        event.putShort(DESCRIPTOR.size.toShort()).putShort(BUS_USB.toShort())
-        event.putInt(0x045e).putInt(0x028e).putInt(0).putInt(0)
-        event.put(DESCRIPTOR)
+        event.putShort(descriptor.size.toShort()).putShort(BUS_USB.toShort())
+        event.putInt(vendor).putInt(product).putInt(0).putInt(0)
+        event.put(descriptor)
         uhid.write(event.array())
     }
 
-    fun send(state: PadState) {
-        val report = state.toReport()
-        uhid.write(
-            ByteBuffer.allocate(4 + 2 + report.size).order(ByteOrder.LITTLE_ENDIAN)
-                .putInt(UHID_INPUT2).putShort(report.size.toShort()).put(report).array(),
-        )
-    }
+    fun send(report: ByteArray) = uhid.write(
+        ByteBuffer.allocate(4 + 2 + report.size).order(ByteOrder.LITTLE_ENDIAN)
+            .putInt(UHID_INPUT2).putShort(report.size.toShort()).put(report).array(),
+    )
 
     override fun close() = uhid.close()
 }

@@ -10,6 +10,8 @@ import androidx.compose.ui.graphics.Color
 val NeonBlue = Color(0xFF0AB9E6)
 val NeonRed = Color(0xFFFF4B3A)
 val ButtonBlack = Color(0xFF20242A)
+/** Texto sobre [NeonBlue] o [NeonRed]. */
+val OnNeon = Color(0xFF15181C)
 
 private val Light = lightColorScheme(
     primary = Color(0xFF20242A),
@@ -23,6 +25,7 @@ private val Light = lightColorScheme(
     surfaceContainer = Color.White,
     onSurfaceVariant = Color(0xFF565D66),
     outline = Color(0xFF8A919A),
+    outlineVariant = Color(0xFFDFE2E6),
     error = Color(0xFFB3261E),
 )
 
@@ -38,6 +41,7 @@ private val Dark = darkColorScheme(
     surfaceContainer = Color(0xFF262A30),
     onSurfaceVariant = Color(0xFFB4BAC2),
     outline = Color(0xFF757C86),
+    outlineVariant = Color(0xFF3A4048),
     error = Color(0xFFFFB4AB),
 )
 

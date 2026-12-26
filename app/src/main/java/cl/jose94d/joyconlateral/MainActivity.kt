@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
@@ -17,6 +18,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 
+private enum class Screen { HOME, INSTRUCTIONS, KEYS, ABOUT }
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -24,9 +27,19 @@ class MainActivity : ComponentActivity() {
         setContent {
             AppTheme {
                 Surface(Modifier.fillMaxSize()) {
-                    var instructions by rememberSaveable { mutableStateOf(false) }
-                    BackHandler(instructions) { instructions = false }
-                    if (instructions) InstructionsScreen { instructions = false } else HomeScreen { instructions = true }
+                    var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
+                    val home = { screen = Screen.HOME }
+                    BackHandler(screen != Screen.HOME, home)
+                    Crossfade(screen, label = "pantalla") {
+                        when (it) {
+                            Screen.HOME -> HomeScreen(
+                                { screen = Screen.INSTRUCTIONS }, { screen = Screen.KEYS }, { screen = Screen.ABOUT },
+                            )
+                            Screen.INSTRUCTIONS -> InstructionsScreen(home)
+                            Screen.KEYS -> KeysScreen(home)
+                            Screen.ABOUT -> AboutScreen(home)
+                        }
+                    }
                 }
             }
         }
@@ -38,7 +51,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        PadController.onStop()
+        PadController.onStop(this)
         super.onStop()
     }
 

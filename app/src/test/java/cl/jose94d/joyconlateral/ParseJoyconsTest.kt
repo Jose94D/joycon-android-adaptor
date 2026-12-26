@@ -29,13 +29,19 @@ class ParseJoyconsTest {
             ),
             found,
         )
-        assertEquals(found, selectJoycons(found, Mode.PAIRED))
+        assertEquals(found, joyconsToAdd(found, emptyList(), Mode.PAIRED))
+        assertEquals(found.take(1), joyconsToAdd(found, emptyList(), Mode.LATERAL))
+        assertEquals(emptyList<JoyconDevice>(), joyconsToAdd(found, listOf(Side.RIGHT), Mode.LATERAL))
     }
 
     @Test
-    fun `juntos exige un izquierdo y un derecho`() {
-        assertNull(selectJoycons(parseJoycons(left + left), Mode.PAIRED))
-        assertNull(selectJoycons(emptyList(), Mode.LATERAL))
+    fun `juntos anade solo el lado que falta`() {
+        val found = parseJoycons(left + right)
+        assertEquals(found.drop(1), joyconsToAdd(found, listOf(Side.LEFT), Mode.PAIRED))
+        assertEquals(true, missingJoycons(listOf(Side.LEFT), Mode.PAIRED)?.contains("derecho"))
+        assertEquals(true, missingJoycons(listOf(Side.RIGHT), Mode.PAIRED)?.contains("izquierdo"))
+        assertNull(missingJoycons(Side.entries, Mode.PAIRED))
+        assertNull(missingJoycons(listOf(Side.RIGHT), Mode.LATERAL))
     }
 
     @Test

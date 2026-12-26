@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import io.github.muntashirakon.adb.AdbPairingRequiredException
+import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
@@ -30,6 +31,9 @@ object PadController {
         private set
     var message by mutableStateOf<String?>(null)
         private set
+    /** Con el mando activo, qué Joy-Con falta por conectar. */
+    var missing by mutableStateOf<String?>(null)
+        private set
     var paired by mutableStateOf(false)
         private set
     var mode by mutableStateOf(Mode.LATERAL)
@@ -39,10 +43,22 @@ object PadController {
     val connected = mutableStateListOf<PadMessage.Connected>()
     val rawEvents = mutableStateListOf<PadMessage.Raw>()
 
+    /** Teclas por juego, según el paquete. */
+    var profiles by mutableStateOf(emptyMap<String, KeyProfile>())
+        private set
+
+    /** Paquete que está en pantalla, según el servicio. */
+    var game: String? = null
+        private set
+    /** Mostrar el botón flotante al salir de la app. */
+    var overlay by mutableStateOf(false)
+        private set
+
     private val main = Handler(Looper.getMainLooper())
     private var launching = false
     private var visible = false
     private var link: Link? = null
+    @Volatile private var watch = Watch.LIVE
 
     /** El socket cambia en cada reintento; [closed] evita que un intento abandonado llegue a conectarse. */
     private class Link {
@@ -60,6 +76,8 @@ object PadController {
     fun load(context: Context) {
         val prefs = prefs(context)
         paired = prefs.getBoolean("paired", false)
+        overlay = prefs.getBoolean("overlay", false)
+        profiles = decodeProfiles(prefs.getString("profiles", "")!!)
         if (phase == Phase.STOPPED) mode = Mode.entries[prefs.getInt("mode", 0)]
     }
 
@@ -72,6 +90,47 @@ object PadController {
         mode = value
         message = null
         prefs(context).edit { putInt("mode", value.ordinal) }
+    }
+
+    /** Con [profile] null, el juego vuelve a usar solo el mando. */
+    fun setProfile(context: Context, game: String, profile: KeyProfile?) {
+        profiles = if (profile == null) profiles - game else profiles + (game to profile)
+        prefs(context).edit { putString("profiles", profiles.encode()) }
+        sendSettings()
+    }
+
+    fun setOverlay(context: Context, value: Boolean) {
+        overlay = value
+        prefs(context).edit { putBoolean("overlay", value) }
+    }
+
+    fun watch(level: Watch) {
+        watch = level
+        if (level == Watch.EDITING) pad = PadState()
+        sendSettings()
+    }
+
+    private fun sendSettings() {
+        val current = link ?: return
+        thread {
+            try {
+                sendSettings(current)
+            } catch (e: IOException) {
+                Log.w("PadController", "No llegaron los ajustes; se envían al reconectar", e)
+            }
+        }
+    }
+
+    /** Lee los valores dentro del bloqueo: si hay dos envíos seguidos, el último lleva siempre lo más reciente. */
+    private fun sendSettings(link: Link) = synchronized(link) {
+        val command = ByteArrayOutputStream()
+        DataOutputStream(command).apply {
+            writeByte(COMMAND_PROFILES)
+            writeUTF(profiles.encode())
+            writeByte(COMMAND_WATCH)
+            writeByte(watch.ordinal)
+        }
+        link.socket.getOutputStream().write(command.toByteArray())
     }
 
     fun start(context: Context) {
@@ -117,21 +176,34 @@ object PadController {
     fun onStart(context: Context) {
         visible = true
         load(context)
+        GameOverlay.hide(context.applicationContext)
+        watch(Watch.LIVE)
         attach(context.applicationContext)
     }
 
-    /** Suelta la conexión: sin leerla, el servicio se bloquearía al llenarse. El mando sigue activo. */
-    fun onStop() {
+    /**
+     * Suelta la conexión: sin leerla, el servicio se bloquearía al llenarse. El mando sigue activo.
+     * Con el botón flotante se mantiene, pero pidiendo al servicio que casi no envíe nada.
+     */
+    fun onStop(context: Context) {
         visible = false
+        if (phase != Phase.STOPPED && usesOverlay(context)) {
+            watch(Watch.QUIET)
+            GameOverlay.show(context.applicationContext)
+            return
+        }
         val current = link ?: return
         link = null
         thread { current.close() }
     }
 
+    private fun usesOverlay(context: Context) = overlay && GameOverlay.allowed(context)
+
     private fun attach(app: Context) {
         val port = prefs(app).getInt("port", 0)
         val token = prefs(app).getString("token", null)
-        if (!visible || launching || link != null || port == 0 || token == null) return
+        if (!visible && !usesOverlay(app)) return
+        if (launching || link != null || port == 0 || token == null) return
         val current = Link()
         link = current
         val attempts = if (phase == Phase.STARTING) 150 else 1 // unos 30 s
@@ -140,6 +212,7 @@ object PadController {
             try {
                 connect(current, port, attempts)
                 DataOutputStream(current.socket.getOutputStream()).writeUTF(token)
+                sendSettings(current)
                 post(current) {
                     connected.clear()
                     rawEvents.clear()
@@ -182,16 +255,19 @@ object PadController {
 
     private fun receive(message: PadMessage) {
         when (message) {
-            is PadMessage.Connected -> {
+            is PadMessage.Status -> {
                 phase = Phase.ACTIVE
                 mode = message.mode
-                connected += message
+                missing = message.missing
+                connected.clear()
             }
+            is PadMessage.Connected -> connected += message
             is PadMessage.State -> pad = message.pad
             is PadMessage.Raw -> {
                 rawEvents.add(0, message)
                 if (rawEvents.size > MAX_RAW_EVENTS) rawEvents.removeAt(MAX_RAW_EVENTS)
             }
+            is PadMessage.Game -> game = message.id
             is PadMessage.Stopped -> Unit
         }
     }
@@ -199,7 +275,9 @@ object PadController {
     /** Vuelve a la posición neutra para que ningún botón quede pulsado. */
     private fun stopped(context: Context, reason: String?) {
         phase = Phase.STOPPED
+        GameOverlay.hide(context.applicationContext)
         message = reason
+        missing = null
         link = null
         pad = PadState()
         connected.clear()

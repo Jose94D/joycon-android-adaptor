@@ -7,8 +7,8 @@ const val EV_KEY = 1
 const val EV_ABS = 3
 const val SYN_DROPPED = 3
 
-/** Botones del mando virtual, con la posición de un mando Xbox. */
-enum class PadButton { A, B, X, Y, L1, R1, L2, R2, L3, R3, START, SELECT, HOME, UP, DOWN, LEFT, RIGHT }
+/** Botones del mando virtual, con la posición de un mando Xbox. CAPTURE no existe en él: solo sirve como tecla. */
+enum class PadButton { A, B, X, Y, L1, R1, L2, R2, L3, R3, START, SELECT, HOME, UP, DOWN, LEFT, RIGHT, CAPTURE }
 
 data class PadState(
     val x: Float = 0f,
@@ -41,6 +41,7 @@ enum class Side(
             0x139 to R1, // SR
             0x13a to START, // −
             0x13d to L3, // pulsar stick
+            0x135 to CAPTURE,
         ),
         paired = mapOf(
             0x220 to UP, 0x221 to DOWN, 0x222 to PadButton.LEFT, 0x223 to PadButton.RIGHT,
@@ -48,6 +49,7 @@ enum class Side(
             0x138 to L2, // ZL
             0x13a to SELECT, // −
             0x13d to L3,
+            0x135 to CAPTURE,
         ),
     ),
     RIGHT(

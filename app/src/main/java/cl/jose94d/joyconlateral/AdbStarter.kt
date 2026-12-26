@@ -64,11 +64,9 @@ class AdbStarter(context: Context) : AbsAdbConnectionManager() {
     fun launch(port: Int, token: String, mode: Mode) {
         val turnedOn = turnOnWirelessDebugging()
         try {
-            try {
-                connectTls(app, 12_000)
-            } catch (e: InterruptedException) { // Así avisa la biblioteca cuando se agota el tiempo.
-                throw IOException("No encontré la depuración inalámbrica. Actívala y comprueba que haya Wi-Fi.", e)
-            }
+            val adbPort = findAdbPort(12_000)
+                ?: throw IOException("No encontré la depuración inalámbrica. Actívala y comprueba que haya Wi-Fi.")
+            connect(LOCALHOST, adbPort)
             val grant = "pm grant ${app.packageName} ${Manifest.permission.WRITE_SECURE_SETTINGS}; "
             shell(
                 (if (canWriteSettings()) "" else grant) +

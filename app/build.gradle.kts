@@ -11,8 +11,8 @@ android {
         applicationId = "cl.jose94d.joyconlateral"
         minSdk = 30 // Android 11: primera versión con depuración inalámbrica
         targetSdk = 36 // Con 37 haría falta pedir además el permiso de red local
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.3.1"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") } // x86_64: emulador
     }
 

@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,7 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -51,10 +49,7 @@ fun InstructionsScreen(onBack: () -> Unit) {
     }
 
     Page {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Title("Instrucciones")
-            TextButton(onClick = onBack) { Text("Volver") }
-        }
+        Header("Instrucciones", onBack)
 
         Section("Prepara el teléfono", if (PadController.paired) "Ya está hecho" else "Solo se hace una vez") {
             Step(1, "Conéctate a una red Wi-Fi.")
@@ -85,7 +80,7 @@ fun InstructionsScreen(onBack: () -> Unit) {
                     Modifier.weight(1f),
                 )
             }
-            OutlinedButton(onClick = { open(context, Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }) { Text("Abrir Bluetooth") }
+            OutlinedButton(onClick = { openSettings(context, Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }) { Text("Abrir Bluetooth") }
         }
 
         Section("Cómo sujetarlos") {
@@ -105,22 +100,25 @@ fun InstructionsScreen(onBack: () -> Unit) {
         }
 
         Section("Juega") {
-            Step(1, "Elige «Uno, de lado» o «Dos juntos» y pulsa Iniciar.")
-            Step(2, "Cuando diga «Listo», abre el juego. Si ya estaba abierto, ciérralo y ábrelo otra vez.")
-            Step(3, "Al terminar, vuelve aquí y pulsa Detener.")
+            Step(1, "Apaga los Joy-Con: toca una vez el botón redondo del riel.")
+            Step(2, "Elige «Uno, de lado» o «Dos juntos» y pulsa Iniciar.")
+            Step(3, "Enciende los Joy-Con pulsando cualquier botón.")
+            Step(4, "Cuando diga «Listo», abre el juego. Si ya estaba abierto, ciérralo y ábrelo otra vez.")
+            Step(5, "Al terminar, vuelve aquí y pulsa Detener.")
         }
 
         Section("Si algo falla") {
             Text("No inicia: comprueba que haya Wi-Fi y que la depuración inalámbrica esté activada.")
             Text("Se corta al salir del Wi-Fi: activa también la «Depuración por USB».")
-            Text("Se apagó un Joy-Con: vuelve a conectarlo y pulsa Iniciar.")
+            Text("Se apagó un Joy-Con: pulsa uno de sus botones. No hace falta volver a iniciar.")
+            Text("Un juego no responde: ciérralo, apaga y enciende los Joy-Con sin pulsar Detener, y ábrelo de nuevo.")
             Text("Reiniciaste el teléfono: solo tienes que pulsar Iniciar otra vez.")
         }
     }
 }
 
 @Composable
-private fun Section(title: String, note: String? = null, content: @Composable ColumnScope.() -> Unit) = Column(
+fun Section(title: String, note: String? = null, content: @Composable ColumnScope.() -> Unit) = Column(
     Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(20.dp)).padding(20.dp),
     Arrangement.spacedBy(14.dp),
 ) {
@@ -135,7 +133,7 @@ private fun Section(title: String, note: String? = null, content: @Composable Co
 private fun Step(number: Int, text: String) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
     val color = if (number % 2 == 1) NeonBlue else NeonRed
     Box(Modifier.size(28.dp).background(color, CircleShape), Alignment.Center) {
-        Text("$number", color = Color(0xFF15181C), fontWeight = FontWeight.Bold)
+        Text("$number", color = OnNeon, fontWeight = FontWeight.Bold)
     }
     Text(text, Modifier.weight(1f).padding(top = 3.dp))
 }
@@ -143,7 +141,7 @@ private fun Step(number: Int, text: String) = Row(Modifier.fillMaxWidth(), Arran
 /** Los extras resaltan la opción en muchos teléfonos; el resto solo abre las opciones de desarrollador. */
 private fun openWirelessDebugging(context: Context) {
     val key = "toggle_adb_wireless"
-    open(
+    openSettings(
         context,
         Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
             .putExtra(":settings:fragment_args_key", key)
@@ -152,7 +150,7 @@ private fun openWirelessDebugging(context: Context) {
 }
 
 /** En su propia tarea: así, al volver a la app no reaparece Ajustes. */
-private fun open(context: Context, intent: Intent) {
+fun openSettings(context: Context, intent: Intent) {
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     try {
         context.startActivity(intent)
